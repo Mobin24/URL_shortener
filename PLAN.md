@@ -140,8 +140,8 @@ check first and then insert.
 
 | Variable | Default | Notes |
 | --- | --- | --- |
-| `BASE_URL` | `http://localhost:3000` | Used to build short links and check `Origin` |
-| `HOST`, `PORT` | `127.0.0.1`, `3000` | The container sets `HOST=0.0.0.0` |
+| `BASE_URL` | `http://localhost:3010` | Used to build short links and check `Origin` |
+| `HOST`, `PORT` | `127.0.0.1`, `3010` | The container sets `HOST=0.0.0.0` |
 | `DATABASE_URL` | none, required | Uses host `db` inside Compose, `localhost` for `pnpm dev` |
 | `POSTGRES_PASSWORD` | none, required | Read by Compose. Set in `.env`, never committed |
 | `ALLOW_SIGNUP` | `true` | Set `false` once your account exists |
@@ -216,7 +216,7 @@ survive `down` then `up`; and a `pg_dump` backup restores into an empty database
 
 ## Open questions
 
-- After the first CI run, protect `main` on GitHub: require a pull request and
-  passing checks, and block force pushes.
+- `main` is protected on GitHub: changes need a pull request, and force pushes are
+  blocked. After the first CI run, also require its checks to pass.
 - Public hosting is out of scope. It would need HTTPS through a reverse proxy, and
   protection against strangers hiding phishing links behind your domain.
