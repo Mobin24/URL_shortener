@@ -1,10 +1,11 @@
 import type { TypeBoxTypeProvider } from "@fastify/type-provider-typebox";
-import { and, desc, eq, isNull, lt } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, isNull, lt } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { Type } from "typebox";
 import type { Config } from "../config.ts";
 import type { Database } from "../db/client.ts";
-import { links } from "../db/schema.ts";
+import { ownLink } from "../db/queries.ts";
+import { clicks, links } from "../db/schema.ts";
 import { HttpError } from "../errors.ts";
 import { CODE_PATTERN, generateCode, isReserved } from "../lib/codes.ts";
 import { MAX_URL_LENGTH, parseTargetUrl } from "../lib/urls.ts";
@@ -43,7 +44,9 @@ const LinkResponse = Type.Object({
   expiresAt: Type.Union([Type.String(), Type.Null()]),
 });
 const ListResponse = Type.Object({
-  links: Type.Array(LinkResponse),
+  links: Type.Array(
+    Type.Object({ ...LinkResponse.properties, clicks: Type.Integer() }),
+  ),
   /** Pass as `before` to get the next page. Null on the last one. */
   next: Type.Union([Type.Integer(), Type.Null()]),
 });
@@ -86,10 +89,6 @@ export async function linkRoutes(
     createdAt: link.createdAt.toISOString(),
     expiresAt: link.expiresAt?.toISOString() ?? null,
   });
-
-  /** Matches only a link that exists and belongs to this user. */
-  const ownLink = (id: number, userId: number) =>
-    and(eq(links.id, id), eq(links.userId, userId), isNull(links.deletedAt));
 
   /** Returns undefined if the code is taken. */
   async function insertLink(values: typeof links.$inferInsert) {
@@ -139,7 +138,10 @@ export async function linkRoutes(
       const { limit, before } = request.query;
       // One extra row shows whether there is another page.
       const rows = await db
-        .select()
+        .select({
+          ...getTableColumns(links),
+          clicks: db.$count(clicks, eq(clicks.linkId, links.id)),
+        })
         .from(links)
         .where(
           and(
@@ -152,7 +154,10 @@ export async function linkRoutes(
         .limit(limit + 1);
       const page = rows.slice(0, limit);
       return {
-        links: page.map(toResponse),
+        links: page.map((link) => ({
+          ...toResponse(link),
+          clicks: link.clicks,
+        })),
         next: rows.length > limit ? (page.at(-1)?.id ?? null) : null,
       };
     },

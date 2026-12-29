@@ -8,6 +8,7 @@ import { authRoutes } from "./routes/auth.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { linkRoutes } from "./routes/links.ts";
 import { redirectRoutes } from "./routes/redirect.ts";
+import { statsRoutes } from "./routes/stats.ts";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -47,6 +48,7 @@ export function buildApp(config: Config, db: Database): FastifyInstance {
   app.register(healthRoutes, { db });
   app.register(authRoutes, { prefix: "/api/auth", config, db });
   app.register(linkRoutes, { prefix: "/api/links", config, db });
+  app.register(statsRoutes, { prefix: "/api/links", db });
   app.register(redirectRoutes, { db });
 
   return app;
