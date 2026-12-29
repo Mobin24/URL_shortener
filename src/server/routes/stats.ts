@@ -2,10 +2,12 @@ import type { TypeBoxTypeProvider } from "@fastify/type-provider-typebox";
 import { and, asc, count, desc, eq, gte, isNotNull, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { Type } from "typebox";
+import type { Config } from "../config.ts";
 import type { Database } from "../db/client.ts";
 import { ownLink } from "../db/queries.ts";
 import { clicks, links } from "../db/schema.ts";
 import { HttpError } from "../errors.ts";
+import { LinkResponse, toLinkResponse } from "../link-response.ts";
 import { currentUser, requireUser } from "../sessions.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -18,6 +20,7 @@ const Query = Type.Object({
   days: Type.Integer({ minimum: 1, maximum: 365, default: 30 }),
 });
 const StatsResponse = Type.Object({
+  link: LinkResponse,
   clicks: Type.Integer(),
   days: Type.Array(
     Type.Object({ date: Type.String(), clicks: Type.Integer() }),
@@ -40,7 +43,7 @@ function lastDays(count: number): string[] {
 
 export async function statsRoutes(
   instance: FastifyInstance,
-  { db }: { db: Database },
+  { config, db }: { config: Config; db: Database },
 ) {
   const app = instance.withTypeProvider<TypeBoxTypeProvider>();
   app.addHook("onRequest", requireUser(db));
@@ -56,7 +59,7 @@ export async function statsRoutes(
     },
     async (request) => {
       const own = ownLink(request.params.id, currentUser(request).id);
-      const [link] = await db.select({ id: links.id }).from(links).where(own);
+      const [link] = await db.select().from(links).where(own);
       if (!link) throw new HttpError(404, "Link not found");
 
       const dates = lastDays(request.query.days);
@@ -100,6 +103,7 @@ export async function statsRoutes(
         clicks: clicksOn.get(day) ?? 0,
       }));
       return {
+        link: toLinkResponse(link, config.baseUrl),
         clicks: days.reduce((total, day) => total + day.clicks, 0),
         days,
         referrers: byReferrer,

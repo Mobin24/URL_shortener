@@ -9,6 +9,7 @@ import { healthRoutes } from "./routes/health.ts";
 import { linkRoutes } from "./routes/links.ts";
 import { redirectRoutes } from "./routes/redirect.ts";
 import { statsRoutes } from "./routes/stats.ts";
+import { webRoutes } from "./routes/web.ts";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -34,6 +35,10 @@ export function buildApp(config: Config, db: Database): FastifyInstance {
 
   app.setErrorHandler(handleError);
 
+  app.addHook("onRequest", async (_request, reply) => {
+    reply.header("x-content-type-options", "nosniff");
+  });
+
   // Browsers always send Origin here, so another site cannot use the session.
   app.addHook("onRequest", async (request) => {
     if (SAFE_METHODS.has(request.method)) return;
@@ -48,7 +53,8 @@ export function buildApp(config: Config, db: Database): FastifyInstance {
   app.register(healthRoutes, { db });
   app.register(authRoutes, { prefix: "/api/auth", config, db });
   app.register(linkRoutes, { prefix: "/api/links", config, db });
-  app.register(statsRoutes, { prefix: "/api/links", db });
+  app.register(statsRoutes, { prefix: "/api/links", config, db });
+  app.register(webRoutes, { webDir: config.webDir });
   app.register(redirectRoutes, { db });
 
   return app;
