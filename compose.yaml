@@ -1,0 +1,35 @@
+name: url-shortener
+
+services:
+  db:
+    image: postgres:18-bookworm
+    environment:
+      POSTGRES_USER: shortener
+      POSTGRES_DB: shortener
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # PostgreSQL 18 images keep data here, not in /var/lib/postgresql/data.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: during first-time setup the server answers only on its socket.
+      test:
+        [
+          "CMD",
+          "pg_isready",
+          "-h",
+          "127.0.0.1",
+          "-U",
+          "shortener",
+          "-d",
+          "shortener",
+        ]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  db-data:
