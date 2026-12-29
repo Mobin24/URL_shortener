@@ -117,6 +117,33 @@ test("a failed query is logged without the user's data", async () => {
   expect(server.output()).not.toContain("scrypt$");
 });
 
+test("a failed click write breaks nothing and logs no visitor data", async () => {
+  const server = await startServer();
+  await testDatabase.run(`
+    with owner as (
+      insert into users (email, password_hash) values ('o@example.com', 'x')
+      returning id
+    )
+    insert into links (user_id, code, target_url)
+    select id, 'unlucky', 'https://example.com/' from owner;
+    alter table clicks add constraint reject_clicks check (false);
+  `);
+
+  const visit = await fetch(`${server.origin}/unlucky`, {
+    redirect: "manual",
+    headers: {
+      referer: "https://private-site.example/secret-page",
+      "user-agent": "VerySpecificAgent/1.0",
+    },
+  });
+  expect(visit.status).toBe(302);
+
+  await vi.waitFor(() => expect(server.output()).toContain("reject_clicks"));
+  expect(server.output()).not.toMatch(/private-site|secret-page/);
+  expect(server.output()).not.toContain("VerySpecificAgent");
+  expect((await fetch(`${server.origin}/readyz`)).status).toBe(200);
+});
+
 test.each([
   ["DATABASE_URL", {}],
   ["DATABASE_URL", { DATABASE_URL: "mysql://u:s3cret-pw@localhost/x" }],

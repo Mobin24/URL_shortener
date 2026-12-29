@@ -1,6 +1,6 @@
 # URL Shortener: Project Plan
 
-Status: Phases 1 to 3 are done. Phase 4 is next.
+Status: Phases 1 to 4 are done. Phase 5 is next.
 
 ## Goal
 
@@ -44,7 +44,8 @@ src/server/
   config.ts       reads and validates environment variables
   errors.ts       error responses, and what may be logged about a failed query
   sessions.ts     session cookie, and the hook for routes that need sign-in
-  db/             schema.ts, client.ts, migrations.ts
+  clicks.ts       saves clicks in the background, finishes them on shutdown
+  db/             schema.ts, client.ts, migrations.ts, queries.ts
   routes/         health.ts, auth.ts, links.ts, stats.ts, redirect.ts
   lib/            codes.ts, urls.ts, passwords.ts, browsers.ts
 src/web/          React app
@@ -131,7 +132,7 @@ check first and then insert.
 **Privacy**
 - Never store IP addresses, full referrer URLs or raw user-agent strings. Keep
   only the referrer host and a browser family (Chrome, Firefox, Safari, Edge,
-  bot, other).
+  bot, other). A referrer that is an IP address or an app is stored as none.
 
 **Reliability**
 - If the database is down, API calls and redirects return `503`, and the app
@@ -198,10 +199,10 @@ reading the code.
 **Done when:** a link created with `curl` redirects, and returns 410 after it expires.
 
 ### Phase 4: Click analytics
-- [ ] `clicks` table, recording after the response, browser classifier
-- [ ] Click totals in the link list
-- [ ] Stats endpoint, with days that had no clicks filled in as zero
-- [ ] Tests: `HEAD` not counted, failed click write still redirects, days split in
+- [x] `clicks` table, recording after the response, browser classifier
+- [x] Click totals in the link list
+- [x] Stats endpoint, with days that had no clicks filled in as zero
+- [x] Tests: `HEAD` not counted, failed click write still redirects, days split in
       UTC, pending clicks saved on shutdown
 
 **Done when:** three visits to a link show as three clicks in its stats.

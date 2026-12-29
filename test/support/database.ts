@@ -27,6 +27,8 @@ function adminUrl(): string {
 export async function createTestDatabase() {
   const name = `test_${randomBytes(8).toString("hex")}`;
   await runAsAdmin(`create database ${name}`);
+  // Far from UTC, so a query that depends on the server's time zone fails.
+  await runAsAdmin(`alter database ${name} set timezone to 'Pacific/Auckland'`);
 
   const url = new URL(adminUrl());
   url.pathname = `/${name}`;

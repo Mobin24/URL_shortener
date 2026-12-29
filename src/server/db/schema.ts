@@ -7,6 +7,7 @@ import {
   text,
   timestamp,
 } from "drizzle-orm/pg-core";
+import type { Browser } from "../lib/browsers.ts";
 
 const createdAt = () =>
   timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -52,4 +53,22 @@ export const links = pgTable(
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table) => [index("links_user_id_id_idx").on(table.userId, table.id)],
+);
+
+export const clicks = pgTable(
+  "clicks",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    linkId: bigint("link_id", { mode: "number" })
+      .notNull()
+      .references(() => links.id),
+    clickedAt: timestamp("clicked_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    referrerHost: text("referrer_host"),
+    browser: text().$type<Browser>().notNull(),
+  },
+  (table) => [
+    index("clicks_link_id_clicked_at_idx").on(table.linkId, table.clickedAt),
+  ],
 );

@@ -1,6 +1,11 @@
 import { STATUS_CODES } from "node:http";
 import { DrizzleQueryError } from "drizzle-orm/errors";
-import type { FastifyError, FastifyReply, FastifyRequest } from "fastify";
+import type {
+  FastifyBaseLogger,
+  FastifyError,
+  FastifyReply,
+  FastifyRequest,
+} from "fastify";
 import pg from "pg";
 
 /** An error whose message is meant for the client. */
@@ -30,6 +35,21 @@ function describeQueryError({ query, cause }: DrizzleQueryError) {
   return { query, code, table, column, constraint };
 }
 
+/** Logs a failure and returns whether the database was unavailable. */
+export function logQueryError(log: FastifyBaseLogger, error: unknown): boolean {
+  if (!(error instanceof DrizzleQueryError)) {
+    log.error({ err: error }, "unexpected error");
+    return false;
+  }
+  const unavailable = isUnavailable(error);
+  if (unavailable) {
+    log.warn(describeQueryError(error), "database is not available");
+  } else {
+    log.error(describeQueryError(error), "query failed");
+  }
+  return unavailable;
+}
+
 function send(reply: FastifyReply, statusCode: number, message: string) {
   return reply.code(statusCode).send({
     statusCode,
@@ -44,12 +64,9 @@ export function handleError(
   reply: FastifyReply,
 ) {
   if (error instanceof DrizzleQueryError) {
-    if (isUnavailable(error)) {
-      request.log.warn(describeQueryError(error), "database is not available");
-      return send(reply, 503, "The database is not available. Try again soon.");
-    }
-    request.log.error(describeQueryError(error), "query failed");
-    return send(reply, 500, "Something went wrong");
+    return logQueryError(request.log, error)
+      ? send(reply, 503, "The database is not available. Try again soon.")
+      : send(reply, 500, "Something went wrong");
   }
 
   const { statusCode = 500 } = error;

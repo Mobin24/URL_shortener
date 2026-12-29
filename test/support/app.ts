@@ -39,6 +39,15 @@ export async function startTestApp() {
     proxy,
     query: async (text: string, values: unknown[] = []) =>
       (await db.$client.query(text, values)).rows,
+    /** Blocks all use of a table until the returned function is called. */
+    async lock(table: string) {
+      const client = await db.$client.connect();
+      await client.query(`begin; lock table ${table}`);
+      return async () => {
+        await client.query("rollback");
+        client.release();
+      };
+    },
     async close() {
       for (const app of apps) await app.close();
       await db.$client.end();
