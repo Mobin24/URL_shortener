@@ -13,8 +13,9 @@ First time: `pnpm install`, then copy `.env.example` to `.env` and change the pa
 pnpm downloads the Node.js version pinned in `package.json`.
 
 - `docker compose up -d db`: start PostgreSQL; `pnpm dev` and the tests need it
-- `pnpm dev`: API and web UI with reload
+- `pnpm dev`: API and web UI with reload; open http://localhost:5173/app/
 - `pnpm test`: all tests; `pnpm test test/links.test.ts` for one file
+- `pnpm build`, then `pnpm test:e2e`: the browser test, in the installed Google Chrome
 - `pnpm lint`, `pnpm typecheck`: run both, plus tests, before calling work done
 - `pnpm format`: apply Biome formatting
 - `pnpm db:generate`: create a migration after editing `src/server/db/schema.ts`

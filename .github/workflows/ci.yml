@@ -45,3 +45,5 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      # Uses the Google Chrome that comes with the runner.
+      - run: pnpm test:e2e

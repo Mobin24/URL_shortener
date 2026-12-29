@@ -18,7 +18,9 @@ beforeAll(async () => {
 
 afterAll(() => context?.close());
 
-async function createLink(as = user): Promise<{ id: number; code: string }> {
+async function createLink(
+  as = user,
+): Promise<{ id: number; code: string; targetUrl: string }> {
   const response = await as("POST", "/api/links", {
     targetUrl: "https://example.com/",
   });
@@ -64,6 +66,7 @@ test("three visits show as three clicks", async () => {
 
   await vi.waitFor(async () =>
     expect(await stats(link.id, "?days=2")).toEqual({
+      link,
       clicks: 3,
       days: [
         { date: utcDay(1), clicks: 0 },

@@ -9,6 +9,7 @@ import { clicks, links } from "../db/schema.ts";
 import { HttpError } from "../errors.ts";
 import { CODE_PATTERN, generateCode, isReserved } from "../lib/codes.ts";
 import { MAX_URL_LENGTH, parseTargetUrl } from "../lib/urls.ts";
+import { LinkResponse, toLinkResponse } from "../link-response.ts";
 import { currentUser, requireUser } from "../sessions.ts";
 
 const MAX_CODE_RETRIES = 5;
@@ -35,14 +36,6 @@ const ListQuery = Type.Object({
   before: Type.Optional(Id),
 });
 
-const LinkResponse = Type.Object({
-  id: Type.Integer(),
-  code: Type.String(),
-  shortUrl: Type.String(),
-  targetUrl: Type.String(),
-  createdAt: Type.String(),
-  expiresAt: Type.Union([Type.String(), Type.Null()]),
-});
 const ListResponse = Type.Object({
   links: Type.Array(
     Type.Object({ ...LinkResponse.properties, clicks: Type.Integer() }),
@@ -81,14 +74,7 @@ export async function linkRoutes(
     return targetUrl;
   }
 
-  const toResponse = (link: Link) => ({
-    id: link.id,
-    code: link.code,
-    shortUrl: `${config.baseUrl}/${link.code}`,
-    targetUrl: link.targetUrl,
-    createdAt: link.createdAt.toISOString(),
-    expiresAt: link.expiresAt?.toISOString() ?? null,
-  });
+  const toResponse = (link: Link) => toLinkResponse(link, config.baseUrl);
 
   /** Returns undefined if the code is taken. */
   async function insertLink(values: typeof links.$inferInsert) {

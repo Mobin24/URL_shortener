@@ -25,6 +25,7 @@ export async function startTestApp() {
         allowSignup: true,
         trustProxy: false,
         logLevel: "silent",
+        webDir: "/nonexistent",
         ...overrides,
       },
       db,

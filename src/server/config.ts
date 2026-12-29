@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+
 const LOG_LEVELS = [
   "trace",
   "debug",
@@ -17,6 +19,8 @@ export type Config = {
   allowSignup: boolean;
   trustProxy: boolean;
   logLevel: (typeof LOG_LEVELS)[number];
+  /** Where the built web UI is. */
+  webDir: string;
 };
 
 type Environment = Record<string, string | undefined>;
@@ -33,6 +37,8 @@ export function loadConfig(env: Environment = process.env): Config {
     allowSignup: readBoolean(env, "ALLOW_SIGNUP", true),
     trustProxy: readBoolean(env, "TRUST_PROXY", false),
     logLevel: readLogLevel(env),
+    // The same relative path works from src/server and dist/server.
+    webDir: fileURLToPath(new URL("../../dist/web", import.meta.url)),
   };
 }
 
