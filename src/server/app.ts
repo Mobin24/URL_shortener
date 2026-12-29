@@ -1,11 +1,21 @@
+import cookie from "@fastify/cookie";
+import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyInstance } from "fastify";
 import type { Config } from "./config.ts";
 import type { Database } from "./db/client.ts";
+import { HttpError, handleError } from "./errors.ts";
+import { authRoutes } from "./routes/auth.ts";
 import { healthRoutes } from "./routes/health.ts";
+
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 export function buildApp(config: Config, db: Database): FastifyInstance {
   const app = Fastify({
-    trustProxy: config.trustProxy,
+    // Trust only the proxy that connects to us. Earlier X-Forwarded-For entries
+    // come from the client, who could change them to escape the rate limits.
+    trustProxy: config.trustProxy
+      ? (_address: string, hop: number) => hop === 0
+      : false,
     logger: {
       level: config.logLevel,
       // The default serializer also logs the client's IP address.
@@ -19,7 +29,21 @@ export function buildApp(config: Config, db: Database): FastifyInstance {
     app.log.warn({ err }, "lost an idle database connection");
   });
 
+  app.setErrorHandler(handleError);
+
+  // Browsers always send Origin here, so another site cannot use the session.
+  app.addHook("onRequest", async (request) => {
+    if (SAFE_METHODS.has(request.method)) return;
+    if (request.headers.origin !== config.baseUrl) {
+      throw new HttpError(403, "This origin is not allowed");
+    }
+  });
+
+  app.decorateRequest("user", null);
+  app.register(cookie);
+  app.register(rateLimit, { global: false });
   app.register(healthRoutes, { db });
+  app.register(authRoutes, { prefix: "/api/auth", config, db });
 
   return app;
 }

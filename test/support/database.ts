@@ -2,8 +2,11 @@ import { randomBytes } from "node:crypto";
 import pg from "pg";
 import { applyMigrations } from "../../src/server/db/migrations.ts";
 
-async function runAsAdmin(statement: string): Promise<void> {
-  const client = new pg.Client({ connectionString: adminUrl() });
+async function runAsAdmin(
+  statement: string,
+  connectionString = adminUrl(),
+): Promise<void> {
+  const client = new pg.Client({ connectionString });
   await client.connect();
   try {
     await client.query(statement);
@@ -31,6 +34,7 @@ export async function createTestDatabase() {
 
   return {
     url: url.href,
+    run: (statement: string) => runAsAdmin(statement, url.href),
     /** Ends every open connection, as a PostgreSQL restart would. */
     disconnectClients: () =>
       runAsAdmin(

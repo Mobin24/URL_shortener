@@ -1,6 +1,6 @@
 # URL Shortener: Project Plan
 
-Status: Phase 1 is done. Phase 2 is next.
+Status: Phases 1 and 2 are done. Phase 3 is next.
 
 ## Goal
 
@@ -21,6 +21,7 @@ API keys, public hosting, running more than one app instance.
 | --- | --- | --- |
 | Runtime | Node 26, TypeScript (strict), pnpm | Node 26 is the active LTS, supported until April 2029. Node 22 ends in April 2027 |
 | API | Fastify 5, TypeBox schemas | Validation and types come from one definition |
+| Cookies, rate limits | `@fastify/cookie`, `@fastify/rate-limit` | Official Fastify plugins |
 | Database | PostgreSQL 18 in Docker Compose | Handles concurrent writes. 19 is still at its first release |
 | Database access | Drizzle with the `pg` driver | Typed queries, and migrations are plain SQL files |
 | Web UI | React + Vite, served by Fastify at `/app` | Same origin as the API, so no CORS and simple cookies |
@@ -41,6 +42,8 @@ src/server/
   migrate.ts      applies migrations, then exits
   app.ts          buildApp(config, db), used by index.ts and the tests
   config.ts       reads and validates environment variables
+  errors.ts       error responses, and what may be logged about a failed query
+  sessions.ts     session cookie, and the hook for routes that need sign-in
   db/             schema.ts, client.ts, migrations.ts
   routes/         health.ts, auth.ts, links.ts, stats.ts, redirect.ts
   lib/            codes.ts, urls.ts, passwords.ts, browsers.ts
@@ -56,7 +59,8 @@ compose.yaml      db, migrate, app
 Ids are `bigint` identity columns. Times are `timestamptz`. Strings are `text`.
 
 - **users**: `id`, `email` (unique, stored lowercase), `password_hash`, `created_at`
-- **sessions**: `token_hash` (primary key), `user_id`, `created_at`, `expires_at`
+- **sessions**: `token_hash` (primary key), `user_id`, `created_at`, `expires_at`;
+  index on `user_id`. A login deletes that user's expired sessions
 - **links**: `id`, `user_id`, `code` (unique), `target_url`, `created_at`,
   `expires_at` (nullable), `deleted_at` (nullable); index on `(user_id, id)`
 - **clicks**: `id`, `link_id`, `clicked_at`, `referrer_host` (nullable), `browser`;
@@ -108,7 +112,7 @@ check first and then insert.
 
 **Accounts**
 - Hash passwords with async `crypto.scrypt`, a random salt per user, and the
-  parameters stored beside the hash. Minimum length 10.
+  parameters stored beside the hash. Length 10 to 256.
 - Sessions are random 32-byte tokens in an `HttpOnly`, `SameSite=Lax` cookie,
   `Secure` when `BASE_URL` is https. Only the SHA-256 of the token is stored.
   They last 30 days.
@@ -117,7 +121,9 @@ check first and then insert.
 - Login gives the same error for an unknown email and a wrong password.
 - Another user's link returns `404`, not `403`.
 - Rate-limit signup, login and link creation. In-memory counters are enough for
-  one instance.
+  one instance. Signup and login each allow 10 attempts per address in 15 minutes.
+- Behind a proxy, trust only the address that proxy adds. Clients can fake the rest
+  of `X-Forwarded-For` to escape the limits.
 
 **Privacy**
 - Never store IP addresses, full referrer URLs or raw user-agent strings. Keep
@@ -172,16 +178,16 @@ reading the code.
 200 again without restarting the app; and CI passes on the pull request.
 
 ### Phase 2: Accounts
-- [ ] `users` and `sessions` tables, password hashing
-- [ ] Signup, login, logout, me; `ALLOW_SIGNUP`
-- [ ] Session check, `Origin` check, rate limits
-- [ ] Tests: duplicate email, wrong password, expired session, foreign `Origin`
+- [x] `users` and `sessions` tables, password hashing
+- [x] Signup, login, logout, me; `ALLOW_SIGNUP`
+- [x] Session check, `Origin` check, rate limits on signup and login
+- [x] Tests: duplicate email, wrong password, expired session, foreign `Origin`
 
 **Done when:** signup, me, logout, me returns 200, 200, 200, 401 with one cookie jar.
 
 ### Phase 3: Links and redirects
 - [ ] `links` table, code generation, alias and URL validation
-- [ ] Create, list, edit, delete; `GET /:code`
+- [ ] Create, list, edit, delete; `GET /:code`; rate limit on creation
 - [ ] Tests: `javascript:` URL, own-host URL, reserved and taken alias, expired,
       deleted, code conflict retry, two simultaneous requests for one alias,
       access to another user's link
@@ -198,6 +204,7 @@ reading the code.
 
 ### Phase 5: Web UI
 - [ ] Sign-up and login pages
+- [ ] Allow the Vite development server's origin, in development only
 - [ ] Dashboard: create form, link list, copy, edit, delete with confirmation
 - [ ] Stats page with a clicks-per-day chart
 - [ ] Loading, empty and error states; works by keyboard and on a phone

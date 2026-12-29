@@ -9,9 +9,12 @@ const LOG_LEVELS = [
 ] as const;
 
 export type Config = {
+  /** Scheme, host and port only, exactly as browsers send it in Origin. */
+  baseUrl: string;
   host: string;
   port: number;
   databaseUrl: string;
+  allowSignup: boolean;
   trustProxy: boolean;
   logLevel: (typeof LOG_LEVELS)[number];
 };
@@ -23,9 +26,11 @@ export class ConfigError extends Error {}
 
 export function loadConfig(env: Environment = process.env): Config {
   return {
+    baseUrl: readBaseUrl(env),
     host: env.HOST || "127.0.0.1",
     port: readPort(env),
     databaseUrl: readDatabaseUrl(env),
+    allowSignup: readBoolean(env, "ALLOW_SIGNUP", true),
     trustProxy: readBoolean(env, "TRUST_PROXY", false),
     logLevel: readLogLevel(env),
   };
@@ -39,6 +44,17 @@ export function readDatabaseUrl(env: Environment = process.env): string {
     throw new ConfigError("DATABASE_URL must be a postgres:// URL");
   }
   return value;
+}
+
+function readBaseUrl(env: Environment): string {
+  const url = URL.parse(env.BASE_URL || "http://localhost:3010");
+  const isWeb = url?.protocol === "http:" || url?.protocol === "https:";
+  if (!isWeb || url.href !== `${url.origin}/`) {
+    throw new ConfigError(
+      "BASE_URL must be an http or https address without a path",
+    );
+  }
+  return url.origin;
 }
 
 function readPort(env: Environment): number {
