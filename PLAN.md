@@ -1,6 +1,6 @@
 # URL Shortener: Project Plan
 
-Status: Phases 1 and 2 are done. Phase 3 is next.
+Status: Phases 1 to 3 are done. Phase 4 is next.
 
 ## Goal
 
@@ -91,7 +91,8 @@ check first and then insert.
 
 **Redirects**
 - Use `302` with `Cache-Control: no-store`. Browsers cache a `301`, which would
-  hide repeat clicks and keep expired links working.
+  hide repeat clicks and keep expired links working. Send it with 404 and 410 too,
+  because an expiry date can be moved.
 - Unknown code: `404`. Expired or deleted: `410`.
 - Record the click after the response is sent. A failed click write is logged and
   never breaks a redirect. Do not count `HEAD` requests, which Fastify also sends
@@ -103,7 +104,9 @@ check first and then insert.
 - Aliases: 3 to 32 characters from `A-Z a-z 0-9 _ -`, case-sensitive. A taken
   alias returns `409`.
 - Reserved in any letter case: `api`, `app`, `healthz`, `readyz`, `login`, `signup`, `admin`.
-- Deleted codes stay reserved, so nobody can take over a link already shared.
+- Deleted codes stay reserved, so nobody can take over a link already shared. For
+  the same reason, a user who has links cannot be deleted from the database.
+- Creating links is limited to 100 requests per address in 15 minutes.
 
 **Target URLs**
 - Parse with `new URL()`. Allow only `http:` and `https:`, up to 2048 characters.
@@ -186,9 +189,9 @@ reading the code.
 **Done when:** signup, me, logout, me returns 200, 200, 200, 401 with one cookie jar.
 
 ### Phase 3: Links and redirects
-- [ ] `links` table, code generation, alias and URL validation
-- [ ] Create, list, edit, delete; `GET /:code`; rate limit on creation
-- [ ] Tests: `javascript:` URL, own-host URL, reserved and taken alias, expired,
+- [x] `links` table, code generation, alias and URL validation
+- [x] Create, list, edit, delete; `GET /:code`; rate limit on creation
+- [x] Tests: `javascript:` URL, own-host URL, reserved and taken alias, expired,
       deleted, code conflict retry, two simultaneous requests for one alias,
       access to another user's link
 
@@ -196,6 +199,7 @@ reading the code.
 
 ### Phase 4: Click analytics
 - [ ] `clicks` table, recording after the response, browser classifier
+- [ ] Click totals in the link list
 - [ ] Stats endpoint, with days that had no clicks filled in as zero
 - [ ] Tests: `HEAD` not counted, failed click write still redirects, days split in
       UTC, pending clicks saved on shutdown
