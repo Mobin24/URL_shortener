@@ -54,21 +54,40 @@ function currentBranch(cwd) {
   }
 }
 
+// The first push has to create main, because there is nothing to open a pull
+// request against yet. If the remote cannot be read, assume it is not empty.
+function remoteIsEmpty(remote, cwd) {
+  try {
+    const heads = execFileSync('git', ['ls-remote', '--heads', remote], {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: 7000,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_SSH_COMMAND: 'ssh -o BatchMode=yes' },
+    })
+    return heads.trim() === ''
+  } catch {
+    return false
+  }
+}
+
 const hasShort = (args, letter) => args.some((a) => new RegExp(`^-[a-zA-Z]*${letter}`).test(a))
 
-function checkPush(args, branch) {
+function checkPush(args, branch, cwd) {
   if (hasShort(args, 'f') || args.some((a) => a.startsWith('--force') || a === '--mirror')) {
     return 'Force pushing can erase commits.'
   }
   if (args.includes('--all') || args.includes('--branches')) {
     return 'Push one named branch, not all of them.'
   }
-  const refs = args.filter((a) => !a.startsWith('-')).slice(1)
+  const [remote = 'origin', ...refs] = args.filter((a) => !a.startsWith('-'))
   if (refs.some((r) => r.startsWith('+'))) return 'Force pushing can erase commits.'
   const targets = refs.length > 0 ? refs.map((r) => r.split(':').at(-1)) : ['HEAD']
   for (const target of targets) {
     const name = target === 'HEAD' || target === '@' ? branch : target.replace(/^refs\/heads\//, '')
-    if (PROTECTED.has(name)) return `Do not push to ${name}. Push a branch and open a pull request.`
+    if (PROTECTED.has(name) && !remoteIsEmpty(remote, cwd)) {
+      return `Do not push to ${name}. Push a branch and open a pull request.`
+    }
   }
   return null
 }
@@ -104,7 +123,7 @@ export function check(command, cwd) {
       return 'Do not skip git hooks. Fix what they report.'
     }
     if (sub === 'push') {
-      const problem = checkPush(args, branch ?? currentBranch(dir))
+      const problem = checkPush(args, branch ?? currentBranch(dir), dir)
       if (problem) return problem
     }
     if (sub === 'reset' && args.includes('--hard')) return 'reset --hard discards uncommitted work.'

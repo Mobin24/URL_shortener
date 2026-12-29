@@ -14,8 +14,22 @@ const repo = (branch) => {
 }
 const onMain = repo('main')
 const onFeature = repo('feat/x')
+const withRemote = (commits) => {
+  const dir = repo('main')
+  const remote = mkdtempSync(join(tmpdir(), 'guard-git-remote-'))
+  execFileSync('git', ['init', '-q', '--bare', remote])
+  execFileSync('git', ['-C', dir, 'remote', 'add', 'origin', remote])
+  if (commits) {
+    const identity = ['-c', 'user.name=t', '-c', 'user.email=t@example.com']
+    execFileSync('git', ['-C', dir, ...identity, 'commit', '-q', '--allow-empty', '-m', 'x'])
+    execFileSync('git', ['-C', dir, 'push', '-q', 'origin', 'main'])
+  }
+  return { dir, remote }
+}
+const empty = withRemote(false)
+const started = withRemote(true)
 after(() => {
-  for (const dir of [onMain, onFeature]) rmSync(dir, { recursive: true })
+  for (const dir of [onMain, onFeature, empty.dir, empty.remote, started.dir, started.remote]) rmSync(dir, { recursive: true })
 })
 
 const blocked = [
@@ -44,6 +58,10 @@ const blocked = [
   [onFeature, 'git restore .'],
   [onFeature, 'gh pr merge 3 --squash'],
   [onFeature, 'gh repo delete me/x'],
+  [started.dir, 'git push -u origin main'],
+  [started.dir, 'git push'],
+  [empty.dir, 'git push --force origin main'],
+  [empty.dir, 'git push missing-remote main'],
 ]
 const allowed = [
   [onFeature, 'git push'],
@@ -57,6 +75,7 @@ const allowed = [
   [onFeature, 'git restore src/app.ts'],
   [onFeature, 'gh pr create --title "feat: x"'],
   [onFeature, 'echo git push origin main'],
+  [empty.dir, 'git push -u origin main'],
 ]
 
 for (const [cwd, command] of blocked) {

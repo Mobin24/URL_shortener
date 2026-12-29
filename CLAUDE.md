@@ -82,4 +82,5 @@ starts with a test that fails.
   `fix`, `test`, `docs`, `refactor`, `chore`, `ci`.
 - One pull request per phase. Only the user merges.
 - `.claude/hooks/guard-git.mjs` blocks force pushes, pushes to `main`, merges and
-  commands that discard work. If it blocks something, ask; do not work around it.
+  commands that discard work. The one exception is the first push of `main` to a
+  repository with no branches. If it blocks something, ask; do not work around it.
