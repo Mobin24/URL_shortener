@@ -86,12 +86,46 @@ test("request logs leave out the client address", async () => {
   expect(server.output()).not.toContain("remoteAddress");
 });
 
+test("a failed query is logged without the user's data", async () => {
+  const server = await startServer();
+  // PostgreSQL puts the whole rejected row in this error's detail.
+  await testDatabase.run(
+    "alter table users add constraint reject_all check (false)",
+  );
+  const response = await fetch(`${server.origin}/api/auth/signup`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      origin: "http://localhost:3010",
+    },
+    body: JSON.stringify({
+      email: "private@example.com",
+      password: "s3cret-pw-long",
+    }),
+  });
+  await testDatabase.run("alter table users drop constraint reject_all");
+
+  expect(response.status).toBe(500);
+  expect(await response.json()).toEqual({
+    statusCode: 500,
+    error: "Internal Server Error",
+    message: "Something went wrong",
+  });
+  await vi.waitFor(() => expect(server.output()).toContain("reject_all"));
+  expect(server.output()).not.toContain("private@example.com");
+  expect(server.output()).not.toContain("s3cret-pw-long");
+  expect(server.output()).not.toContain("scrypt$");
+});
+
 test.each([
   ["DATABASE_URL", {}],
   ["DATABASE_URL", { DATABASE_URL: "mysql://u:s3cret-pw@localhost/x" }],
   ["PORT", { DATABASE_URL: UNREACHABLE, PORT: "70000" }],
   ["PORT", { DATABASE_URL: UNREACHABLE, PORT: "30x" }],
   ["TRUST_PROXY", { DATABASE_URL: UNREACHABLE, TRUST_PROXY: "yes" }],
+  ["ALLOW_SIGNUP", { DATABASE_URL: UNREACHABLE, ALLOW_SIGNUP: "no" }],
+  ["BASE_URL", { DATABASE_URL: UNREACHABLE, BASE_URL: "localhost:3010" }],
+  ["BASE_URL", { DATABASE_URL: UNREACHABLE, BASE_URL: "http://a.test/s" }],
   ["LOG_LEVEL", { DATABASE_URL: UNREACHABLE, LOG_LEVEL: "loud" }],
 ])("a bad %s stops startup and is named: %o", async (name, env) => {
   const server = run("index.ts", env as Record<string, string>);
