@@ -1,5 +1,11 @@
 name: url-shortener
 
+x-app: &app
+  build: .
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
 services:
   db:
     image: postgres:18-bookworm
@@ -29,6 +35,44 @@ services:
       timeout: 3s
       retries: 15
       start_period: 30s
+    restart: unless-stopped
+
+  migrate:
+    <<: *app
+    command: ["node", "dist/server/migrate.js"]
+    environment:
+      DATABASE_URL: &database-url postgres://shortener:${POSTGRES_PASSWORD}@db:5432/shortener
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    <<: *app
+    environment:
+      DATABASE_URL: *database-url
+      BASE_URL: ${BASE_URL:-http://localhost:${PORT:-3010}}
+      # Passed on from .env if set there.
+      ALLOW_SIGNUP:
+      TRUST_PROXY:
+      LOG_LEVEL:
+    ports:
+      - "127.0.0.1:${PORT:-3010}:3010"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3010/readyz').then((r) => process.exit(r.ok ? 0 : 1))",
+        ]
+      interval: 10s
+      timeout: 8s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
     restart: unless-stopped
 
 volumes:

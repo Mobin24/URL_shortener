@@ -47,3 +47,18 @@ jobs:
       - run: pnpm build
       # Uses the Google Chrome that comes with the runner.
       - run: pnpm test:e2e
+
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      # Exists only inside this job.
+      POSTGRES_PASSWORD: ci-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker compose up -d --build --wait
+      - run: curl --fail --silent --show-error http://localhost:3010/readyz http://localhost:3010/app/
+      - if: failure()
+        run: docker compose logs

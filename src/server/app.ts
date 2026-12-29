@@ -1,6 +1,6 @@
 import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance, LogController } from "fastify";
 import type { Config } from "./config.ts";
 import type { Database } from "./db/client.ts";
 import { HttpError, handleError } from "./errors.ts";
@@ -25,6 +25,10 @@ export function buildApp(config: Config, db: Database): FastifyInstance {
       // The default serializer also logs the client's IP address.
       serializers: { req: ({ method, url }) => ({ method, url }) },
     },
+    // Docker asks every few seconds. Failures are still logged by the route.
+    logController: new LogController({
+      disableRequestLogging: ({ url }) => url === "/readyz",
+    }),
   });
 
   // Without a listener, losing an idle connection would crash the process. The

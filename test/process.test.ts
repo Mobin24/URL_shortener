@@ -72,6 +72,14 @@ test("the server survives losing an idle database connection", async () => {
   expect((await fetch(`${server.origin}/readyz`)).status).toBe(200);
 });
 
+test("the regular health check does not fill the log", async () => {
+  const server = await startServer();
+  await fetch(`${server.origin}/readyz`);
+  await fetch(`${server.origin}/nothere`);
+  await vi.waitFor(() => expect(server.output()).toContain("/nothere"));
+  expect(server.output()).not.toContain("/readyz");
+});
+
 test("request logs leave out the client address", async () => {
   const server = await startServer({ TRUST_PROXY: "true" });
   await fetch(`${server.origin}/healthz`, {

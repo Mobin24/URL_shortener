@@ -1,0 +1,9 @@
+# Only what the build needs, so secrets such as .env can never get in.
+*
+!src
+!migrations
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig*.json
+!vite.config.ts
