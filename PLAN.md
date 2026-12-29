@@ -1,6 +1,6 @@
 # URL Shortener: Project Plan
 
-Status: Phase 1 is built. Its pull request and first CI run are still to come.
+Status: Phase 1 is done. Phase 2 is next.
 
 ## Goal
 
@@ -165,7 +165,7 @@ reading the code.
 - [x] Test setup: each test file gets its own database
 - [x] Scripts: `dev`, `build`, `start`, `test`, `lint`, `format`, `typecheck`,
       `db:generate`, `db:migrate`
-- [ ] GitHub Actions with a PostgreSQL service: frozen install, lint, typecheck,
+- [x] GitHub Actions with a PostgreSQL service: frozen install, lint, typecheck,
       test, build. Actions pinned to commit SHAs, read-only token
 
 **Done when:** `/readyz` returns 200, then 503 while the database is stopped, then
