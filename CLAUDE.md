@@ -9,11 +9,14 @@ the plan in the same change.
 
 ## Commands
 
-Phase 1 creates these. Until `package.json` exists, none of them work.
+First time: `pnpm install`, then copy `.env.example` to `.env` and change the password.
+pnpm downloads the Node.js version pinned in `package.json`.
 
 - `docker compose up -d db`: start PostgreSQL; `pnpm dev` and the tests need it
-- `pnpm dev`: API and web UI with reload
+- `docker compose up -d --build --wait`: the whole app in Docker, on port 3010
+- `pnpm dev`: API and web UI with reload; open http://localhost:5173/app/
 - `pnpm test`: all tests; `pnpm test test/links.test.ts` for one file
+- `pnpm build`, then `pnpm test:e2e`: the browser test, in the installed Google Chrome
 - `pnpm lint`, `pnpm typecheck`: run both, plus tests, before calling work done
 - `pnpm format`: apply Biome formatting
 - `pnpm db:generate`: create a migration after editing `src/server/db/schema.ts`
@@ -34,17 +37,17 @@ Phase 1 creates these. Until `package.json` exists, none of them work.
 
 Load the matching skill before starting that kind of work:
 
-| Work | Skill |
-| --- | --- |
-| Any library code | `source-driven-development` |
-| Any feature or bug fix | `test-driven-development`, `vitest` |
-| API routes, plugins | `fastify-best-practices` |
-| Schema, queries, migrations | `supabase-postgres-best-practices` |
-| Accounts, sessions, user input | `security-and-hardening` |
-| Web UI | `frontend-design` |
-| `Dockerfile` | `docker-build-strategies` |
-| `.github/workflows/` | `github-actions-hardening` |
-| Before saying anything is done | `verification-before-completion` |
+| Work                           | Skill                               |
+| ------------------------------ | ----------------------------------- |
+| Any library code               | `source-driven-development`         |
+| Any feature or bug fix         | `test-driven-development`, `vitest` |
+| API routes, plugins            | `fastify-best-practices`            |
+| Schema, queries, migrations    | `supabase-postgres-best-practices`  |
+| Accounts, sessions, user input | `security-and-hardening`            |
+| Web UI                         | `frontend-design`                   |
+| `Dockerfile`                   | `docker-build-strategies`           |
+| `.github/workflows/`           | `github-actions-hardening`          |
+| Before saying anything is done | `verification-before-completion`    |
 
 If a skill disagrees with this file or `PLAN.md`, this file and the plan win. The
 Postgres skill's Supabase-only advice, such as row-level security, does not apply.
